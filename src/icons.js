@@ -5,7 +5,7 @@ import {
   Target, Flag, TrendingUp, Link2, Lightbulb, Download, Upload, Leaf, KeyRound, GraduationCap, Clock, CalendarPlus,
   CircleCheck, Send, Info, RefreshCw, GitMerge, BookOpenText, Sigma, Globe, Scale, ChartColumn, Sprout, FlaskConical,
   Monitor, Languages, Microscope, Brain, Map, CodeXml, Wrench, ScrollText, Landmark, Palette, Music, Trophy, Cog, Folder,
-  ListTodo, CirclePlus, Undo2, Bell, Hourglass, Award, Eye, BookMarked, Repeat, Sparkle, User, NotebookPen, Calendar,
+  Mic, Volume2, Turtle, MessagesSquare, ListTodo, CirclePlus, Undo2, Bell, Hourglass, Award, Eye, BookMarked, Repeat, Sparkle, User, NotebookPen, Calendar,
 } from "lucide";
 
 const ICONES = {
@@ -18,7 +18,7 @@ const ICONES = {
   fusion: GitMerge, livre: BookOpenText, maths: Sigma, globe: Globe, balance: Scale, graphique: ChartColumn, pousse: Sprout,
   fiole: FlaskConical, ecran: Monitor, langues: Languages, microscope: Microscope, cerveau: Brain, carte: Map, code: CodeXml,
   outil: Wrench, parchemin: ScrollText, monument: Landmark, palette: Palette, musique: Music, trophee: Trophy, engrenage: Cog,
-  dossier: Folder, taches: ListTodo, ajouter: CirclePlus, annuler: Undo2, rappel: Bell, sablier: Hourglass, medaille: Award,
+  micro: Mic, ecouter: Volume2, lent: Turtle, conversation: MessagesSquare, dossier: Folder, taches: ListTodo, ajouter: CirclePlus, annuler: Undo2, rappel: Bell, sablier: Hourglass, medaille: Award,
   voir: Eye, vocabulaire: BookMarked, repeter: Repeat, etoile: Sparkle, profil: User, copie: NotebookPen, calendrier: Calendar,
 };
 

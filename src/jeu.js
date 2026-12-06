@@ -84,6 +84,8 @@ export const BADGES = [
   { id: "copie_modele", nom: "Copie modèle", desc: "Avoir 16/20 ou plus à un sujet", icone: "medaille", test: (t) => (t.sujet16 || 0) >= 1 },
   { id: "plume_or", nom: "Plume d'or", desc: "Avoir tous les points de langue à un sujet", icone: "modifier", test: (t) => (t.langue_max || 0) >= 1 },
   { id: "curieux", nom: "Curieux", desc: "Poser 10 questions au prof", icone: "prof", test: (t) => (t.prof || 0) >= 10 },
+  { id: "bon_accent", nom: "Bon accent", desc: "Réussir 20 répétitions orales à 80 % ou plus", icone: "micro", test: (t) => (t.oral_reussi || 0) >= 20 },
+  { id: "bavard", nom: "Bavard", desc: "Terminer 3 conversations en langue étrangère", icone: "conversation", test: (t) => (t.oral_conversation || 0) >= 3 },
   { id: "je_sais_faire", nom: "Je sais faire", desc: "Réussir 3 exercices d'application", icone: "outil", test: (t) => (t.exo || 0) >= 3 },
   { id: "sommet", nom: "Au sommet", desc: "Réussir un défi « Je vais plus loin »", icone: "final", test: (t) => (t.defi_valide || 0) >= 1 },
   {

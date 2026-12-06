@@ -605,3 +605,22 @@ details.aide ol { padding-left: 20px; margin: 8px 0 0; display: grid; gap: 6px; 
 .skin b { font-size: .82rem; } .skin small { font-size: .7rem; color: var(--muted); }
 
 .version { color: var(--faint); font-size: .78rem; margin: 2px 0 18px; font-variant-numeric: tabular-nums; }
+
+/* Oral en langues */
+.expressions { display: grid; gap: 10px; }
+.expr-texte { font-size: 1.15rem; font-weight: 700; margin: 0; }
+.expr-trad { color: var(--muted); margin: 2px 0 6px; }
+.expr-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.expr-actions .btn { flex: 1; min-width: 0; }
+.expr-actions .btn.ghost { flex: 0 0 auto; }
+.sit-tete { display: grid; gap: 4px; } .sit-tete small { color: var(--muted); }
+.bulle-actions { display: flex; gap: 14px; margin-top: 6px; }
+.bulle-actions .lien { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; }
+.correction-orale { margin: 0 0 6px; padding: 6px 8px; border-radius: 8px; background: var(--warn-soft); font-size: .88rem; }
+.micro-btn { flex: none; padding: 0 14px; }
+.micro-btn.ecoute { background: var(--bad); color: #fff; animation: pulse-micro 1s ease-in-out infinite; }
+@keyframes pulse-micro { 0%, 100% { box-shadow: 0 0 0 0 rgba(229, 72, 77, .5); } 50% { box-shadow: 0 0 0 8px rgba(229, 72, 77, 0); } }
+.tabs-6 button .ic { display: none; }
+.expr-actions { flex-wrap: nowrap; }
+.expr-actions .btn { width: auto; flex: 1 1 0; margin: 0; }
+.expr-actions .btn.ghost { flex: 0 0 auto; padding: 11px 12px; }

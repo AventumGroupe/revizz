@@ -35,4 +35,11 @@
     <!-- Scanner intégré : caméra en direct pour enchaîner les pages -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Oral en langues : micro pour la reconnaissance vocale -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Android 11+ : autoriser l'appli à trouver la synthèse vocale et la reconnaissance vocale du téléphone -->
+    <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+    </queries>
 </manifest>

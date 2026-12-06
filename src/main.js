@@ -16,6 +16,7 @@ import { mascotte, bulle, reactionNote, phraseAccueil, etapeAtlas, NOMS_ETAPES_A
 import * as jeu from "./jeu.js";
 import * as dose from "./dose.js";
 import * as compte from "./compte.js";
+import * as voix from "./voix.js";
 import { TUTEURS, tuteurActuel, nomTuteur } from "./tuteurs.js";
 import { preparerPage, changerType } from "./image.js";
 import { etatPaliers, fichesDuChapitre, SEUILS } from "./paliers.js";
@@ -896,18 +897,22 @@ const TABS = [
   ["qcm", "qcm", "QCM"],
   ["sujet", "sujet", "Sujet"],
   ["prof", "prof", "Prof"],
+  ["oral", "micro", "Oral"],
 ];
+// L'onglet Oral n'apparaît que pour les langues vivantes.
+const ongletsDe = (f) => TABS.filter(([k]) => k !== "oral" || voix.langueDe(f.matiere));
 function ficheView() {
   const f = store.getFiche(ui.ficheId);
   if (!f) return home();
-  const body = { resume: tabResume, cartes: tabCartes, qcm: tabQCM, sujet: tabSujet, prof: tabProf }[ui.tab](f);
+  if (ui.tab === "oral" && !voix.langueDe(f.matiere)) ui.tab = "resume";
+  const body = { resume: tabResume, cartes: tabCartes, qcm: tabQCM, sujet: tabSujet, prof: tabProf, oral: tabOral }[ui.tab](f);
   return `
   <header class="top" style="--c:${couleur(f.matiere)}">
     <button class="icon" data-back aria-label="Retour">${ic("retour", 22)}</button>
     <button class="title title-edit" id="btn-edit" aria-label="Modifier la matière, le chapitre ou le titre"><small>${pastille(f.matiere, "s")} ${esc(f.matiere)}${f.chapitre ? " · " + esc(f.chapitre) : ""} ${ic("modifier", 13)}</small>${esc(f.titre)}</button>
     <button class="icon" id="btn-suppr" aria-label="Supprimer">${ic("supprimer")}</button>
   </header>
-  <nav class="tabs">${TABS.map(([k, i, l]) => `<button class="${ui.tab === k ? "on" : ""}" data-tab="${k}">${ic(i, 18)}<span>${l}</span></button>`).join("")}</nav>
+  <nav class="tabs ${ongletsDe(f).length > 5 ? "tabs-6" : ""}">${ongletsDe(f).map(([k, i, l]) => `<button class="${ui.tab === k ? "on" : ""}" data-tab="${k}">${ic(i, 18)}<span>${l}</span></button>`).join("")}</nav>
   <div class="tab-body">${body}</div>`;
 }
 afterRender.fiche = () => {
@@ -920,7 +925,7 @@ afterRender.fiche = () => {
     }
   };
   document.getElementById("btn-edit").onclick = () => editerFiche(f);
-  ({ cartes: bindCartes, qcm: bindQCM, sujet: bindSujet, prof: bindProf, resume: bindResume })[ui.tab]?.(f);
+  ({ cartes: bindCartes, qcm: bindQCM, sujet: bindSujet, prof: bindProf, resume: bindResume, oral: bindOral })[ui.tab]?.(f);
 };
 
 // --- Classer : matière, chapitre, titre
@@ -1690,6 +1695,216 @@ function bindSujet(f) {
       } catch (err) {
         $("progress").innerHTML = `<div class="error">${esc(err.message)}</div>`;
         e.target.disabled = false;
+      } finally {
+        p.stop();
+      }
+    };
+}
+
+// --- Oral en langues : répéter des expressions, jeu de rôle avec le tuteur
+let oralMode = "repeter"; // ou "conversation"
+let oralRes = {}; // résultats de répétition, par fiche et expression
+let conv = null; // { ficheId, i, messages: [{role, content, traduction?, correction?}], bilan, enCours }
+let oralAuto = true; // lecture automatique des répliques
+const voirTrad = new Set();
+function tabOral(f) {
+  const L = voix.langueDe(f.matiere);
+  const sansVoix = !voix.lectureDisponible() ? `<div class="alerte">La lecture à voix haute n'est pas disponible ici. Essaie avec Chrome ou l'appli Android.</div>` : "";
+  if (!f.oral)
+    return `
+    ${bulle("salut", `On s'entraîne à parler ${esc(L.nom)} ? Je prépare des expressions du cours à répéter, et des situations pour discuter avec moi.`, { taille: 56 })}
+    ${sansVoix}
+    <div class="card">
+      <h3>${ic("micro", 18)} Oral en ${esc(L.nom)}</h3>
+      <ul class="keys"><li><b>Répéter</b> : écoute l'expression avec le bon accent, puis dis-la au micro. Révizz vérifie ce qu'il a compris.</li>
+      <li><b>Conversation</b> : un petit jeu de rôle, à l'oral ou à l'écrit, avec corrections et un bilan à la fin.</li></ul>
+      <button class="btn primary big-btn" id="gen-oral">${ic("micro", 18)} Préparer l'oral</button>
+      <div id="progress"></div>
+    </div>`;
+  const seg = `<div class="seg">${[["repeter", "Répéter"], ["conversation", "Conversation"]].map(([k, l]) => `<button class="${oralMode === k ? "on" : ""}" data-oral-mode="${k}">${l}</button>`).join("")}</div>`;
+  if (oralMode === "repeter") {
+    const res = oralRes[f.id] || {};
+    return `${sansVoix}${seg}
+    <p class="hint">Écoute, puis touche le micro et répète. Le bouton tortue lit plus lentement.</p>
+    <div class="expressions">${f.oral.expressions
+      .map((e, i) => {
+        const r = res[i];
+        return `<div class="card expression">
+          <p class="expr-texte" lang="${L.code}">${esc(e.texte)}</p>
+          <p class="expr-trad">${esc(e.traduction)}</p>
+          ${e.astuce ? `<p class="hint">${ic("astuce", 14)} ${esc(e.astuce)}</p>` : ""}
+          <div class="expr-actions">
+            <button class="btn secondary" data-ecouter="${i}" aria-label="Écouter">${ic("ecouter", 18)} Écouter</button>
+            <button class="btn ghost" data-lent="${i}" aria-label="Écouter lentement">${ic("lent", 18)}</button>
+            ${voix.ecouteDisponible() ? `<button class="btn primary" data-repeter="${i}">${ic("micro", 18)} À toi</button>` : ""}
+          </div>
+          ${
+            r
+              ? `<div class="corr ${r.score >= 80 ? "corr-ok" : r.score >= 50 ? "corr-moyen" : "corr-ko"}"><div class="corr-tete"><b>${r.score} %</b><span>${r.score >= 80 ? "Bravo !" : r.score >= 50 ? "Presque !" : "Réessaie"}</span></div>
+                 <p>J'ai compris : « ${esc(r.dit || "…")} »</p>${r.manques.length ? `<p class="hint">Mots à travailler : ${esc(r.manques.join(", "))}</p>` : ""}</div>`
+              : ""
+          }
+        </div>`;
+      })
+      .join("")}</div>
+    <button class="btn ghost big-btn" id="refaire-oral">${ic("actualiser", 18)} D'autres expressions et situations</button>
+    <div id="progress"></div>`;
+  }
+  // Conversation
+  if (!conv || conv.ficheId !== f.id)
+    return `${sansVoix}${seg}
+    <p class="hint">Choisis une situation. ${voix.ecouteDisponible() ? "Tu peux répondre au micro ou à l'écrit." : "Tu réponds à l'écrit (micro : Chrome ou appli Android)."}</p>
+    <div class="liste-lignes">${f.oral.situations
+      .map((x, i) => `<button class="ligne" data-situation="${i}">${ic("conversation", 20, "t-ic")}<span class="ligne-txt"><b>${esc(x.titre)}</b><small>${esc(x.contexte)} Ton rôle : ${esc(x.role_eleve)}.</small></span>${ic("suite", 18, "chevron")}</button>`)
+      .join("")}</div>
+    ${(f.oral.bilans || []).length ? `<h3>Mes derniers bilans</h3>${f.oral.bilans.slice(0, 3).map((b) => `<div class="card"><b>${esc(b.titre)}</b><p class="hint">${esc(b.appreciation)}</p></div>`).join("")}` : ""}`;
+  const sit = f.oral.situations[conv.i];
+  const nbEleve = conv.messages.filter((m) => m.role === "user").length;
+  return `${seg}
+  <div class="card sit-tete"><b>${esc(sit.titre)}</b><small>${esc(sit.contexte)} Ton rôle : ${esc(sit.role_eleve)}.</small>
+    <label class="voir-mdp"><input type="checkbox" id="oral-auto" ${oralAuto ? "checked" : ""}> Lire les répliques à voix haute</label></div>
+  <div class="chat" id="chat">
+    ${conv.messages
+      .map((m, k) =>
+        m.role === "user"
+          ? `<div class="bubble me" lang="${L.code}">${esc(m.content)}</div>`
+          : `<div class="msg-bot"><span class="avatar">${mascotte("content", 34)}</span><div class="bubble bot">
+              ${m.correction ? `<p class="correction-orale">${ic("modifier", 14)} ${esc(m.correction)}</p>` : ""}
+              <p lang="${L.code}">${esc(m.content)}</p>
+              ${voirTrad.has(k) ? `<p class="hint">${esc(m.traduction || "")}</p>` : ""}
+              <div class="bulle-actions"><button class="lien" data-dire="${k}">${ic("ecouter", 14)} Écouter</button><button class="lien" data-trad="${k}">${voirTrad.has(k) ? "Cacher" : "Traduire"}</button></div>
+            </div></div>`
+      )
+      .join("")}
+    ${conv.enCours ? `<div class="msg-bot"><span class="avatar">${mascotte("reflechit", 34)}</span><div class="bubble bot"><span class="dots"><i></i><i></i><i></i></span></div></div>` : ""}
+  </div>
+  ${
+    conv.bilan
+      ? `<div class="card bilan">${bulle("bravo", esc(conv.bilan.appreciation), { taille: 52 })}
+          ${conv.bilan.points_forts?.length ? `<h3>Points forts</h3><ul class="keys">${conv.bilan.points_forts.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+          ${conv.bilan.a_travailler?.length ? `<h3>À travailler</h3><ul class="keys">${conv.bilan.a_travailler.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+          ${conv.bilan.expressions_utiles?.length ? `<h3>Expressions à retenir</h3><ul class="keys">${conv.bilan.expressions_utiles.map((x) => `<li><b lang="${L.code}">${esc(x.texte)}</b> : ${esc(x.traduction)}</li>`).join("")}</ul>` : ""}
+          <button class="btn primary big-btn" id="conv-quitter">Choisir une autre situation</button></div>`
+      : `<form class="composer" id="oral-form">
+          ${voix.ecouteDisponible() ? `<button type="button" class="btn secondary micro-btn" id="oral-micro" aria-label="Parler">${ic("micro", 20)}</button>` : ""}
+          <input id="oral-msg" lang="${L.code}" placeholder="Réponds en ${esc(L.nom)}…" autocomplete="off" ${conv.enCours ? "disabled" : ""}>
+          <button class="btn primary" aria-label="Envoyer" ${conv.enCours ? "disabled" : ""}>${ic("send", 18)}</button>
+        </form>
+        <div class="row"><button class="btn ghost" id="conv-quitter">Arrêter</button>${nbEleve >= 3 ? `<button class="btn secondary" id="conv-bilan">Terminer et voir mon bilan</button>` : ""}</div>
+        <div id="progress"></div>`
+  }`;
+}
+function bindOral(f) {
+  const $ = (id) => document.getElementById(id);
+  const L = voix.langueDe(f.matiere);
+  const dire = (texte, lent) => voix.parler(texte, L.code, { lent }).catch((e) => toast(e.message));
+  if ($("gen-oral") || $("refaire-oral"))
+    ($("gen-oral") || $("refaire-oral")).onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      const p = progressUI($("progress"), `Je prépare l'oral en ${L.nom}…`);
+      try {
+        const o = await ai.genererOral(f, L.nom, p.update);
+        f.oral = { ...o, bilans: f.oral?.bilans || [] };
+        oralRes[f.id] = {};
+        conv = null;
+        store.saveFiche(f);
+        render();
+        voix.voixInstallee(L.code).then((ok) => !ok && toast(`Voix ${L.nom} non installée : l'accent peut être approximatif. Installe-la dans Réglages Android → Synthèse vocale.`));
+      } catch (err) {
+        $("progress").innerHTML = `<div class="error">${esc(err.message)}</div>`;
+      } finally {
+        p.stop();
+      }
+    };
+  document.querySelectorAll("[data-oral-mode]").forEach((b) => (b.onclick = () => ((oralMode = b.dataset.oralMode), voix.arreterLecture(), render())));
+  document.querySelectorAll("[data-ecouter]").forEach((b) => (b.onclick = () => dire(f.oral.expressions[+b.dataset.ecouter].texte, false)));
+  document.querySelectorAll("[data-lent]").forEach((b) => (b.onclick = () => dire(f.oral.expressions[+b.dataset.lent].texte, true)));
+  document.querySelectorAll("[data-repeter]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const i = +b.dataset.repeter;
+        b.disabled = true;
+        b.innerHTML = `${ic("micro", 18)} J'écoute…`;
+        try {
+          await voix.arreterLecture();
+          const dit = await voix.ecouter(L.code);
+          const r = voix.comparer(f.oral.expressions[i].texte, dit);
+          (oralRes[f.id] ||= {})[i] = { ...r, dit };
+          store.enregistrerActivite("carte");
+          jeu.gagner(r.score >= 80 ? 3 : 1, { oral: 1, ...(r.score >= 80 ? { oral_reussi: 1 } : {}) });
+        } catch (err) {
+          toast(err.message);
+        }
+        render();
+      })
+  );
+  document.querySelectorAll("[data-situation]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const sit = f.oral.situations[+b.dataset.situation];
+        conv = { ficheId: f.id, i: +b.dataset.situation, messages: [{ role: "assistant", content: sit.premiere_replique, traduction: sit.traduction }] };
+        voirTrad.clear();
+        render();
+        if (oralAuto) dire(sit.premiere_replique);
+      })
+  );
+  if (!conv || conv.ficheId !== f.id) return;
+  $("chat")?.lastElementChild?.scrollIntoView({ block: "end" });
+  if ($("oral-auto")) $("oral-auto").onchange = (e) => (oralAuto = e.target.checked);
+  document.querySelectorAll("[data-dire]").forEach((b) => (b.onclick = () => dire(conv.messages[+b.dataset.dire].content)));
+  document.querySelectorAll("[data-trad]").forEach((b) => (b.onclick = () => (voirTrad.has(+b.dataset.trad) ? voirTrad.delete(+b.dataset.trad) : voirTrad.add(+b.dataset.trad), render())));
+  if ($("conv-quitter")) $("conv-quitter").onclick = () => ((conv = null), voix.arreterLecture(), render());
+  const sit = f.oral.situations[conv.i];
+  const envoyer = async (texte) => {
+    if (!texte.trim() || conv.enCours) return;
+    conv.messages.push({ role: "user", content: texte.trim() });
+    conv.enCours = true;
+    render();
+    try {
+      const r = await ai.converser(f, L.nom, sit, conv.messages);
+      conv.messages.push({ role: "assistant", content: r.replique, traduction: r.traduction, correction: r.correction });
+      jeu.gagner(2, { oral: 1 });
+      if (oralAuto) dire(r.replique);
+    } catch (err) {
+      conv.messages.pop();
+      toast(err.message);
+    }
+    conv.enCours = false;
+    if (ui.view === "fiche" && ui.tab === "oral") render();
+  };
+  if ($("oral-form"))
+    $("oral-form").onsubmit = (e) => {
+      e.preventDefault();
+      envoyer($("oral-msg").value);
+    };
+  if ($("oral-micro"))
+    $("oral-micro").onclick = async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      b.classList.add("ecoute");
+      try {
+        await voix.arreterLecture();
+        const dit = await voix.ecouter(L.code);
+        if (dit) await envoyer(dit);
+        else toast("Je n'ai rien entendu. Réessaie ou écris ta réponse.");
+      } catch (err) {
+        toast(err.message);
+      }
+      b.disabled = false;
+      b.classList.remove("ecoute");
+    };
+  if ($("conv-bilan"))
+    $("conv-bilan").onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      const p = progressUI($("progress"), "Je prépare ton bilan…");
+      try {
+        conv.bilan = await ai.bilanOral(f, L.nom, sit, conv.messages, p.update);
+        f.oral.bilans = [{ titre: sit.titre, date: Date.now(), appreciation: conv.bilan.appreciation }, ...(f.oral.bilans || [])].slice(0, 5);
+        store.saveFiche(f);
+        jeu.gagner(10, { oral_conversation: 1 });
+        render();
+      } catch (err) {
+        $("progress").innerHTML = `<div class="error">${esc(err.message)}</div>`;
       } finally {
         p.stop();
       }

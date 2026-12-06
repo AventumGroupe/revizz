@@ -490,3 +490,45 @@ export async function testerCle() {
   await wait(600);
   return "OK";
 }
+
+// ---------- Oral en langues (démo, en anglais) ----------
+export async function genererOral(_fiche, _langue, onProgress) {
+  await simuler("x".repeat(900), onProgress, 1200);
+  return {
+    expressions: [
+      { texte: "Nice to meet you.", traduction: "Enchanté(e).", astuce: "« meet » : i long, comme dans « mie »." },
+      { texte: "Could you say that again, please?", traduction: "Pourrais-tu répéter, s'il te plaît ?", astuce: "« Could » : le l ne se prononce pas." },
+      { texte: "I am looking forward to it.", traduction: "J'ai hâte.", astuce: "Accent sur « for » dans « forward »." },
+      { texte: "What do you think about it?", traduction: "Qu'en penses-tu ?", astuce: "« th » : la langue entre les dents." },
+      { texte: "In my opinion, it is a good idea.", traduction: "À mon avis, c'est une bonne idée.", astuce: "" },
+      { texte: "I used to live in a small town.", traduction: "J'habitais dans une petite ville.", astuce: "« used to » se dit « youss-tou »." },
+      { texte: "It depends on the weather.", traduction: "Ça dépend du temps.", astuce: "« weather » : le th est doux." },
+      { texte: "Let me think for a second.", traduction: "Laisse-moi réfléchir une seconde.", astuce: "" },
+    ],
+    situations: [
+      { titre: "Rencontre à Londres", contexte: "Tu arrives dans une famille d'accueil à Londres.", role_eleve: "Un(e) élève français(e) en séjour linguistique", premiere_replique: "Hi! Welcome to London! How was your trip?", traduction: "Salut ! Bienvenue à Londres ! Comment s'est passé ton voyage ?" },
+      { titre: "Au café", contexte: "Tu commandes à boire et à manger dans un café.", role_eleve: "Un(e) client(e)", premiere_replique: "Good morning! What can I get you today?", traduction: "Bonjour ! Qu'est-ce que je vous sers aujourd'hui ?" },
+      { titre: "Parler de ses loisirs", contexte: "Un(e) correspondant(e) te pose des questions sur ce que tu aimes faire.", role_eleve: "Toi-même", premiere_replique: "So, what do you like doing in your free time?", traduction: "Alors, qu'est-ce que tu aimes faire pendant ton temps libre ?" },
+    ],
+  };
+}
+export async function converser(_fiche, _langue, _situation, historique, onProgress) {
+  await simuler("x".repeat(300), onProgress, 900);
+  const n = historique.filter((m) => m.role === "user").length;
+  const repliques = [
+    ["That sounds great! And what do you usually do at the weekend?", "Super ! Et que fais-tu d'habitude le week-end ?"],
+    ["Interesting! Why do you like it?", "Intéressant ! Pourquoi aimes-tu ça ?"],
+    ["I see. Would you like to try something new here in England?", "Je vois. Aimerais-tu essayer quelque chose de nouveau ici en Angleterre ?"],
+  ];
+  const [replique, traduction] = repliques[Math.min(n - 1, repliques.length - 1)] || repliques[0];
+  return { replique, traduction, correction: "" };
+}
+export async function bilanOral(_fiche, _langue, _situation, _historique, onProgress) {
+  await simuler("x".repeat(400), onProgress, 1000);
+  return {
+    appreciation: "Mode démo : bilan d'exemple. Avec Claude, chacune de tes phrases est vraiment analysée.",
+    points_forts: ["Tu as répondu à chaque question.", "Tu as osé parler."],
+    a_travailler: ["Développe tes réponses avec « because » : I like football because it is fun."],
+    expressions_utiles: [{ texte: "I am really into music.", traduction: "Je suis passionné(e) de musique." }, { texte: "What about you?", traduction: "Et toi ?" }],
+  };
+}

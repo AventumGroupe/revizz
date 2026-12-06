@@ -786,6 +786,95 @@ async function discuterClaude(fiche, history, onProgress) {
   return run({ ...baseParams({ effort: "low", maxTokens: 4000, system }), messages }, onProgress);
 }
 
+// ---------- Oral en langues ----------
+const ORAL_SCHEMA = obj({
+  expressions: arr(
+    obj({
+      texte: str("Expression ou phrase utile du cours, dans la langue étudiée, à répéter à voix haute (3 à 12 mots)"),
+      traduction: str("Traduction en français"),
+      astuce: str("Conseil de prononciation court en français (son difficile, accent tonique, liaison), vide si rien de particulier"),
+    }),
+    "8 expressions, des plus simples aux plus riches"
+  ),
+  situations: arr(
+    obj({
+      titre: str("Titre court en français, ex : Au restaurant à Londres"),
+      contexte: str("La situation expliquée à l'élève en français, 1 ou 2 phrases"),
+      role_eleve: str("Le rôle de l'élève, en français"),
+      premiere_replique: str("Première réplique du tuteur, dans la langue étudiée, qui lance la conversation par une question"),
+      traduction: str("Traduction française de la première réplique"),
+    }),
+    "3 situations de conversation liées au cours"
+  ),
+});
+const REPLIQUE_SCHEMA = obj({
+  replique: str("Ta réponse dans la langue étudiée : 1 à 3 phrases courtes, qui relancent par une question"),
+  traduction: str("Traduction française de ta réponse"),
+  correction: str("Si la dernière phrase de l'élève contient une erreur gênante : la bonne formulation dans la langue étudiée, puis l'explication en français en quelques mots. Vide sinon."),
+});
+const BILAN_ORAL_SCHEMA = obj({
+  appreciation: str("Appréciation en français, 2 phrases, bienveillante et concrète"),
+  points_forts: arr(str("Point fort"), "1 à 3 points forts"),
+  a_travailler: arr(str("Point à travailler, avec un exemple corrigé"), "1 à 3 points à travailler"),
+  expressions_utiles: arr(obj({ texte: str("Expression utile dans la langue étudiée"), traduction: str("Traduction") }), "3 à 5 expressions à retenir pour cette situation"),
+});
+const niveauOral = () => {
+  const c = getSettings().classe;
+  return ["Première", "Terminale", "Études supérieures"].includes(c) ? "B1-B2 (lycée, vers B2)" : c === "Seconde" ? "A2-B1 (Seconde : consolider B1)" : "A2 (collège)";
+};
+
+async function genererOralClaude(fiche, langue, onProgress) {
+  return runJSON(
+    {
+      ...baseParams({ effort: "low", maxTokens: 8000, system: systemCours(fiche) }),
+      messages: [
+        {
+          role: "user",
+          content: `Prépare un entraînement à l'oral en ${langue} à partir de ce cours, niveau ${niveauOral()} du CECRL.
+- 8 expressions utiles du cours (vocabulaire, structures, phrases clés) à répéter à voix haute, avec traduction et conseil de prononciation.
+- 3 situations de conversation réalistes (jeu de rôle) où l'élève réutilise ce cours ; le tuteur joue l'autre personnage.
+Tout ce qui est à dire est dans la langue étudiée ; les consignes et traductions en français.`,
+        },
+      ],
+    },
+    ORAL_SCHEMA,
+    onProgress
+  );
+}
+
+/** Une réplique du tuteur dans le jeu de rôle. historique : [{role: "user"|"assistant", content}] */
+async function converserClaude(fiche, langue, situation, historique, onProgress) {
+  const system = systemCours(fiche);
+  system.push({
+    type: "text",
+    text: `${personaTuteur()}
+Jeu de rôle oral en ${langue}, niveau ${niveauOral()} du CECRL. Situation : ${situation.contexte} L'élève joue : ${situation.role_eleve}. Tu joues l'autre personnage.
+- Réponds uniquement dans la langue étudiée, avec des phrases courtes et naturelles (c'est lu à voix haute), et relance toujours par une question.
+- L'élève parle souvent au micro : ignore les fautes de transcription (ponctuation, majuscules, mots mal reconnus) ; ne corrige que les vraies erreurs de langue qui gênent, avec bienveillance.
+- Réutilise le vocabulaire du cours. Si l'élève est perdu ou écrit en français, aide-le en reformulant plus simplement.`,
+  });
+  const messages = historique.slice(-12).map((m) => ({ role: m.role, content: m.content }));
+  while (messages.length && messages[0].role !== "user") messages.shift();
+  return runJSON({ ...baseParams({ effort: "low", maxTokens: 2000, system }), messages }, REPLIQUE_SCHEMA, onProgress);
+}
+
+async function bilanOralClaude(fiche, langue, situation, historique, onProgress) {
+  const dialogue = historique.map((m) => `${m.role === "user" ? "Élève" : "Tuteur"} : ${m.content}`).join("\n");
+  return runJSON(
+    {
+      ...baseParams({ effort: "low", maxTokens: 3000, system: systemCours(fiche) }),
+      messages: [
+        {
+          role: "user",
+          content: `Voici un jeu de rôle oral en ${langue} (niveau ${niveauOral()}), situation « ${situation.titre} ». Les phrases de l'élève viennent souvent de la reconnaissance vocale : ne compte pas les erreurs de transcription.\n<dialogue>\n${dialogue}\n</dialogue>\nFais le bilan, comme un professeur de langue : réalisation de la tâche, aisance, correction de la langue, richesse du vocabulaire.`,
+        },
+      ],
+    },
+    BILAN_ORAL_SCHEMA,
+    onProgress
+  );
+}
+
 /**
  * Diagnostic de connexion, étape par étape, pour comprendre un refus.
  * Renvoie une liste de { ok, titre, detail } et ne montre jamais une clé en entier.
@@ -856,6 +945,9 @@ export const importerSujet = choisir(importerSujetClaude, (fiche, _pages, onProg
 export const corrigerCopie = choisir(corrigerCopieClaude, demo.corrigerCopie);
 export const plusDeFlashcards = choisir(plusDeFlashcardsClaude, demo.plusDeFlashcards);
 export const discuter = choisir(discuterClaude, demo.discuter);
+export const genererOral = choisir(genererOralClaude, demo.genererOral);
+export const converser = choisir(converserClaude, demo.converser);
+export const bilanOral = choisir(bilanOralClaude, demo.bilanOral);
 export const testerCle = choisir(testerCleClaude, demo.testerCle);
 export const trouverConnexes = choisir(trouverConnexesClaude, demo.trouverConnexes);
 export const miniFiche = choisir(miniFicheClaude, demo.miniFiche);
