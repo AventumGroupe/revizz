@@ -101,7 +101,7 @@ export async function voixInstallee(code) {
 const ReconnaissanceWeb = typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 export const ecouteDisponible = () => natif() || !!ReconnaissanceWeb;
 
-/** Écoute l'élève et renvoie ce qu'il a dit (texte), dans la langue demandée. */
+/** Écoute l'élève et renvoie les interprétations possibles de ce qu'il a dit (de la plus probable à la moins probable). */
 export async function ecouter(code) {
   if (natif()) {
     const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
@@ -110,25 +110,25 @@ export async function ecouter(code) {
     let perm = await SpeechRecognition.checkPermissions();
     if (perm.speechRecognition !== "granted") perm = await SpeechRecognition.requestPermissions();
     if (perm.speechRecognition !== "granted") throw new Error("Autorise le micro pour Révizz dans les réglages du téléphone.");
-    const r = await SpeechRecognition.start({ language: code, maxResults: 3, prompt: "Parle maintenant…", partialResults: false, popup: true });
-    return r?.matches?.[0] || "";
+    const r = await SpeechRecognition.start({ language: code, maxResults: 5, prompt: "Parle maintenant…", partialResults: false, popup: true });
+    return (r?.matches || []).filter(Boolean);
   }
   if (!ReconnaissanceWeb) throw new Error("La reconnaissance vocale demande Chrome ou Edge. Tu peux écrire ta réponse à la place.");
   return new Promise((res, rej) => {
     const rec = new ReconnaissanceWeb();
     rec.lang = code;
     rec.interimResults = false;
-    rec.maxAlternatives = 3;
+    rec.maxAlternatives = 5;
     let fini = false;
     rec.onresult = (e) => {
       fini = true;
-      res(e.results[0]?.[0]?.transcript || "");
+      res(Array.from(e.results[0] || []).map((x) => x.transcript).filter(Boolean));
     };
     rec.onerror = (e) => {
       fini = true;
       rej(new Error(e.error === "not-allowed" ? "Autorise le micro pour ce site." : e.error === "no-speech" ? "Je n'ai rien entendu. Réessaie en parlant plus près du micro." : "Écoute impossible : " + e.error));
     };
-    rec.onend = () => !fini && res("");
+    rec.onend = () => !fini && res([]);
     rec.start();
   });
 }
@@ -137,24 +137,56 @@ export async function ecouter(code) {
  * Compare ce que l'élève a dit avec la phrase à répéter : pourcentage de mots reconnus, mots manqués.
  * Indulgent : ignore la casse, les accents et la ponctuation.
  */
-export function comparer(attendu, dit) {
-  const sansEspaces = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(attendu); // chinois, japonais : on compare caractère par caractère
-  const mots = (t) => {
-    const propre = nettoyer(t)
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^\p{L}\p{N}' ]/gu, " ");
-    return sansEspaces ? [...propre.replace(/\s+/g, "")] : propre.split(/\s+/).filter(Boolean);
-  };
-  const a = mots(attendu), d = mots(dit);
-  const restants = [...d];
+// Distance d'édition (nombre de lettres à changer) entre deux mots.
+function distance(a, b) {
+  const m = a.length, n = b.length;
+  if (!m || !n) return m || n;
+  let prec = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cour = [i];
+    for (let j = 1; j <= n; j++) cour[j] = Math.min(prec[j] + 1, cour[j - 1] + 1, prec[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prec = cour;
+  }
+  return prec[n];
+}
+// Deux mots « se valent » s'ils sont identiques ou presque (une lettre d'écart sur un mot moyen, deux sur un long).
+const procheDe = (a, b) => a === b || (a.length >= 4 && distance(a, b) <= (a.length >= 8 ? 2 : 1));
+// Formes courtes que la reconnaissance écrit souvent autrement.
+const CONTRACTIONS = { "it's": "it is", "i'm": "i am", "don't": "do not", "can't": "cannot", "won't": "will not", "you're": "you are", "we're": "we are", "they're": "they are", "that's": "that is", "what's": "what is", "let's": "let us", "isn't": "is not", "doesn't": "does not", "i'd": "i would", "i'll": "i will", "i've": "i have" };
+
+function decouper(t, sansEspaces) {
+  let propre = String(t || "")
+    .replace(/[*_#>`]/g, "")
+    .toLowerCase()
+    .replace(/[’`]/g, "'")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  for (const [court, long] of Object.entries(CONTRACTIONS)) propre = propre.replace(new RegExp(`\\b${court.replace("'", "'")}\\b`, "g"), long);
+  propre = propre.replace(/[^\p{L}\p{N}' ]/gu, " ").replace(/'/g, " ");
+  return sansEspaces ? [...propre.replace(/\s+/g, "")] : propre.split(/\s+/).filter(Boolean);
+}
+
+function comparerUne(attendu, dit) {
+  const sansEspaces = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(attendu); // chinois, japonais : caractère par caractère
+  const a = decouper(attendu, sansEspaces), restants = decouper(dit, sansEspaces);
   const manques = [];
   for (const m of a) {
-    const i = restants.indexOf(m);
+    const i = restants.findIndex((x) => procheDe(m, x));
     if (i >= 0) restants.splice(i, 1);
     else manques.push(m);
   }
   const score = a.length ? Math.round(((a.length - manques.length) / a.length) * 100) : 0;
   return { score, manques };
+}
+
+/**
+ * Compare ce que l'élève a dit avec la phrase à répéter : pourcentage de mots reconnus, mots manqués.
+ * dit peut être une liste d'interprétations : on garde la plus proche de la phrase attendue
+ * (la reconnaissance vocale, entraînée sur des natifs, hésite souvent avec l'accent d'un élève).
+ * Indulgent : casse, accents, ponctuation, contractions et mots presque justes.
+ */
+export function comparer(attendu, dit) {
+  const essais = (Array.isArray(dit) ? dit : [dit]).filter(Boolean);
+  if (!essais.length) return { score: 0, manques: decouper(attendu, false), dit: "" };
+  return essais.map((d) => ({ ...comparerUne(attendu, d), dit: d })).sort((x, y) => y.score - x.score)[0];
 }

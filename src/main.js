@@ -1726,6 +1726,12 @@ function tabOral(f) {
     const res = oralRes[f.id] || {};
     return `${sansVoix}${seg}
     <p class="hint">Écoute, puis touche le micro et répète. Le bouton tortue lit plus lentement.</p>
+    <details class="aide"><summary>Pour être bien compris par le micro</summary><ul>
+      <li>Attends le signal, puis parle à 20 cm du téléphone, dans une pièce calme.</li>
+      <li>Articule et parle d'un seul trait, sans t'arrêter au milieu de la phrase.</li>
+      <li>Pas besoin d'aller vite : un rythme posé est mieux reconnu.</li>
+      <li>Sur Android : Paramètres → Google → Saisie vocale → Langues hors connexion, puis installe la langue. La reconnaissance est souvent meilleure.</li>
+    </ul></details>
     <div class="expressions">${f.oral.expressions
       .map((e, i) => {
         const r = res[i];
@@ -1837,9 +1843,9 @@ function bindOral(f) {
         b.innerHTML = `${ic("micro", 18)} J'écoute…`;
         try {
           await voix.arreterLecture();
-          const dit = await voix.ecouter(L.code);
-          const r = voix.comparer(f.oral.expressions[i].texte, dit);
-          (oralRes[f.id] ||= {})[i] = { ...r, dit };
+          const dits = await voix.ecouter(L.code);
+          const r = voix.comparer(f.oral.expressions[i].texte, dits);
+          (oralRes[f.id] ||= {})[i] = r;
           store.enregistrerActivite("carte");
           jeu.gagner(r.score >= 80 ? 3 : 1, { oral: 1, ...(r.score >= 80 ? { oral_reussi: 1 } : {}) });
         } catch (err) {
@@ -1894,9 +1900,13 @@ function bindOral(f) {
       b.classList.add("ecoute");
       try {
         await voix.arreterLecture();
-        const dit = await voix.ecouter(L.code);
-        if (dit) await envoyer(dit);
-        else toast("Je n'ai rien entendu. Réessaie ou écris ta réponse.");
+        const [dit] = await voix.ecouter(L.code);
+        if (dit) {
+          const champ = $("oral-msg");
+          champ.value = champ.value.trim() ? `${champ.value.trim()} ${dit}` : dit;
+          champ.focus();
+          toast("Vérifie ce que j'ai compris, corrige si besoin, puis envoie.");
+        } else toast("Je n'ai rien entendu. Réessaie ou écris ta réponse.");
       } catch (err) {
         toast(err.message);
       }
