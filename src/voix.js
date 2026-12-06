@@ -10,6 +10,21 @@ export const LANGUES = {
   Italien: { code: "it-IT", nom: "italien", drapeau: "IT" },
   Allemand: { code: "de-DE", nom: "allemand", drapeau: "DE" },
   LLCER: { code: "en-GB", nom: "anglais", drapeau: "EN" },
+  "Portugais": { code: "pt-PT", nom: "portugais" },
+  "Chinois": { code: "zh-CN", nom: "chinois", alphabet: true },
+  "Arabe": { code: "ar-SA", nom: "arabe", alphabet: true },
+  "Russe": { code: "ru-RU", nom: "russe", alphabet: true },
+  "Japonais": { code: "ja-JP", nom: "japonais", alphabet: true },
+  "Néerlandais": { code: "nl-NL", nom: "néerlandais" },
+  "Hébreu": { code: "he-IL", nom: "hébreu", alphabet: true },
+  "Polonais": { code: "pl-PL", nom: "polonais" },
+  "Turc": { code: "tr-TR", nom: "turc" },
+  "Grec moderne": { code: "el-GR", nom: "grec moderne", alphabet: true },
+  "Breton": { code: "br-FR", nom: "breton" },
+  "Basque": { code: "eu-ES", nom: "basque" },
+  "Catalan": { code: "ca-ES", nom: "catalan" },
+  "Corse": { code: "co-FR", nom: "corse" },
+  "Occitan": { code: "oc-FR", nom: "occitan" },
 };
 export const langueDe = (matiere) => LANGUES[matiere] || null;
 
@@ -123,14 +138,15 @@ export async function ecouter(code) {
  * Indulgent : ignore la casse, les accents et la ponctuation.
  */
 export function comparer(attendu, dit) {
-  const mots = (t) =>
-    nettoyer(t)
+  const sansEspaces = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/.test(attendu); // chinois, japonais : on compare caractère par caractère
+  const mots = (t) => {
+    const propre = nettoyer(t)
       .toLowerCase()
       .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .replace(/[^a-z0-9ßäöüñ' ]/g, " ")
-      .split(/\s+/)
-      .filter(Boolean);
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\p{L}\p{N}' ]/gu, " ");
+    return sansEspaces ? [...propre.replace(/\s+/g, "")] : propre.split(/\s+/).filter(Boolean);
+  };
   const a = mots(attendu), d = mots(dit);
   const restants = [...d];
   const manques = [];

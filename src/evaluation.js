@@ -151,7 +151,7 @@ const LANGUES = {
     { nom: "Expression écrite", methode: "Répondre dans la langue à la consigne, avec des phrases reliées par des mots de liaison, un vocabulaire varié et les temps du cours.", criteres: "réalisation de la tâche ; cohérence et articulation ; correction de la langue ; richesse du lexique" },
   ],
 };
-for (const l of ["Anglais", "Espagnol", "Italien", "Allemand", "LLCER"]) R[l] = LANGUES;
+for (const l of ["Anglais", "Espagnol", "Italien", "Allemand", "LLCER", "Portugais", "Chinois", "Arabe", "Russe", "Japonais", "Néerlandais", "Hébreu", "Polonais", "Turc", "Grec moderne", "Breton", "Basque", "Catalan", "Corse", "Occitan"]) R[l] = LANGUES;
 R.HGGSP = R["Histoire-Géographie"];
 
 export function referentiel(matiere) {

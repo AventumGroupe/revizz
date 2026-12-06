@@ -1731,6 +1731,7 @@ function tabOral(f) {
         const r = res[i];
         return `<div class="card expression">
           <p class="expr-texte" lang="${L.code}">${esc(e.texte)}</p>
+          ${e.prononciation ? `<p class="expr-prono">${esc(e.prononciation)}</p>` : ""}
           <p class="expr-trad">${esc(e.traduction)}</p>
           ${e.astuce ? `<p class="hint">${ic("astuce", 14)} ${esc(e.astuce)}</p>` : ""}
           <div class="expr-actions">
@@ -1771,6 +1772,7 @@ function tabOral(f) {
           : `<div class="msg-bot"><span class="avatar">${mascotte("content", 34)}</span><div class="bubble bot">
               ${m.correction ? `<p class="correction-orale">${ic("modifier", 14)} ${esc(m.correction)}</p>` : ""}
               <p lang="${L.code}">${esc(m.content)}</p>
+              ${m.prononciation ? `<p class="expr-prono">${esc(m.prononciation)}</p>` : ""}
               ${voirTrad.has(k) ? `<p class="hint">${esc(m.traduction || "")}</p>` : ""}
               <div class="bulle-actions"><button class="lien" data-dire="${k}">${ic("ecouter", 14)} Écouter</button><button class="lien" data-trad="${k}">${voirTrad.has(k) ? "Cacher" : "Traduire"}</button></div>
             </div></div>`
@@ -1809,7 +1811,15 @@ function bindOral(f) {
         conv = null;
         store.saveFiche(f);
         render();
-        voix.voixInstallee(L.code).then((ok) => !ok && toast(`Voix ${L.nom} non installée : l'accent peut être approximatif. Installe-la dans Réglages Android → Synthèse vocale.`));
+        voix.voixInstallee(L.code).then(
+          (ok) =>
+            !ok &&
+            toast(
+              ["br-FR", "co-FR", "oc-FR", "eu-ES"].includes(L.code)
+                ? `Peu de téléphones ont une voix en ${L.nom} : la lecture peut être absente ou approximative. Les expressions et la conversation écrite fonctionnent.`
+                : `Voix ${L.nom} non installée : l'accent peut être approximatif. Installe-la dans Paramètres Android → Synthèse vocale.`
+            )
+        );
       } catch (err) {
         $("progress").innerHTML = `<div class="error">${esc(err.message)}</div>`;
       } finally {
@@ -1862,7 +1872,7 @@ function bindOral(f) {
     render();
     try {
       const r = await ai.converser(f, L.nom, sit, conv.messages);
-      conv.messages.push({ role: "assistant", content: r.replique, traduction: r.traduction, correction: r.correction });
+      conv.messages.push({ role: "assistant", content: r.replique, traduction: r.traduction, correction: r.correction, prononciation: r.prononciation });
       jeu.gagner(2, { oral: 1 });
       if (oralAuto) dire(r.replique);
     } catch (err) {

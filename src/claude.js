@@ -791,8 +791,9 @@ const ORAL_SCHEMA = obj({
   expressions: arr(
     obj({
       texte: str("Expression ou phrase utile du cours, dans la langue étudiée, à répéter à voix haute (3 à 12 mots)"),
+      prononciation: str("Pour une langue à autre alphabet ou à tons (chinois, japonais, arabe, russe, hébreu, grec) : transcription en lettres latines (pinyin avec tons, romaji, translittération). Vide pour les autres langues."),
       traduction: str("Traduction en français"),
-      astuce: str("Conseil de prononciation court en français (son difficile, accent tonique, liaison), vide si rien de particulier"),
+      astuce: str("Conseil de prononciation court en français (son difficile, accent tonique, ton, liaison), vide si rien de particulier"),
     }),
     "8 expressions, des plus simples aux plus riches"
   ),
@@ -810,6 +811,7 @@ const ORAL_SCHEMA = obj({
 const REPLIQUE_SCHEMA = obj({
   replique: str("Ta réponse dans la langue étudiée : 1 à 3 phrases courtes, qui relancent par une question"),
   traduction: str("Traduction française de ta réponse"),
+  prononciation: str("Pour une langue à autre alphabet ou à tons : transcription en lettres latines de ta réponse (pinyin, romaji, translittération). Vide sinon."),
   correction: str("Si la dernière phrase de l'élève contient une erreur gênante : la bonne formulation dans la langue étudiée, puis l'explication en français en quelques mots. Vide sinon."),
 });
 const BILAN_ORAL_SCHEMA = obj({
@@ -833,7 +835,8 @@ async function genererOralClaude(fiche, langue, onProgress) {
           content: `Prépare un entraînement à l'oral en ${langue} à partir de ce cours, niveau ${niveauOral()} du CECRL.
 - 8 expressions utiles du cours (vocabulaire, structures, phrases clés) à répéter à voix haute, avec traduction et conseil de prononciation.
 - 3 situations de conversation réalistes (jeu de rôle) où l'élève réutilise ce cours ; le tuteur joue l'autre personnage.
-Tout ce qui est à dire est dans la langue étudiée ; les consignes et traductions en français.`,
+Tout ce qui est à dire est dans la langue étudiée, dans son écriture habituelle ; les consignes et traductions en français.
+Si la langue s'écrit avec un autre alphabet ou des caractères, ajoute la transcription en lettres latines dans « prononciation ».`,
         },
       ],
     },

@@ -624,3 +624,4 @@ details.aide ol { padding-left: 20px; margin: 8px 0 0; display: grid; gap: 6px; 
 .expr-actions { flex-wrap: nowrap; }
 .expr-actions .btn { width: auto; flex: 1 1 0; margin: 0; }
 .expr-actions .btn.ghost { flex: 0 0 auto; padding: 11px 12px; }
+.expr-prono { margin: 0; color: var(--primary-ink); font-style: italic; font-size: .92rem; }
